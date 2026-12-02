@@ -244,6 +244,7 @@ Control:
 /open URL-or-package - open website/app
 /shell CMD - raw adb shell command
 /status - device connection status
+/diag - diagnose connection from Render side
 /help - this list"""
 
 def route(msg, text):
@@ -260,6 +261,26 @@ def route(msg, text):
             lvl.group(1) if lvl else "?",
             pwrd.group(1) if pwrd else "?",
             (int(temp.group(1)) / 10) if temp else 0))
+
+    elif cmd == "/diag":
+        def run(c, timeout=25):
+            try:
+                p = subprocess.run(c, shell=True, capture_output=True, timeout=timeout)
+                out = (p.stdout + p.stderr).decode("utf-8", "replace").strip()
+            except Exception as e:
+                out = "ERROR: %s" % e
+            return out or "(no output)"
+
+        text = (
+            "== tailscale status ==\n" + run("tailscale status") +
+            "\n\n== adb connect %s ==\n" % TARGET
+            + run("adb connect %s" % TARGET) +
+            "\n\n== adb devices ==\n" + run("adb devices") +
+            "\n\n== proxy test (tailscale SOCKS) ==\n"
+            + run("proxychains4 -q -f /app/proxychains.conf "
+                  "curl -s --max-time 10 https://ipinfo.io/ip")
+        )
+        reply(msg, text)
 
     elif cmd in ("/spoof", "/spoofbt"):
         n = max(0, min(100, int(arg or "50")))
