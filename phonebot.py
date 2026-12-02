@@ -282,6 +282,22 @@ def route(msg, text):
         )
         reply(msg, text)
 
+   elif cmd == "/pair":
+        # usage: /pair <pair-port> <6-digit-code>
+        # Keep the phone's "Pair device with this phone" dialog OPEN while sending!
+        pp = arg.split()
+        if len(pp) != 2:
+            reply(msg, "Usage: /pair <pair-port> <6-digit-code>"); return
+        p = subprocess.run(
+            ["proxychains4", "-q", "-f", "/app/proxychains.conf",
+             "adb", "pair", "%s:%s" % (TARGET.split(":")[0], pp[0]), pp[1]],
+            capture_output=True, timeout=30)
+        out = (p.stdout + p.stderr).decode("utf-8", "replace")
+        if "Successfully" in out:
+            c = subprocess.run(["adb", "connect", TARGET], capture_output=True)
+            out += "\n" + (c.stdout + c.stderr).decode()
+        reply(msg, out[-1500:])
+    
     elif cmd in ("/spoof", "/spoofbt"):
         n = max(0, min(100, int(arg or "50")))
         sh("dumpsys battery set level %d" % n)
